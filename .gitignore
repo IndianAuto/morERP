@@ -1,0 +1,32 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+*.sqlite3
+db.sqlite3
+.pytest_cache/
+
+# --- Django ---
+staticfiles/
+media/
+
+# --- Environment ---
+.env
+.env.local
+
+# --- Node / frontend ---
+frontend/node_modules/
+frontend/dist/
+frontend/dev-dist/
+frontend/.vite/
+
+# --- OS / editor ---
+.DS_Store
+*.log
+.idea/
+
+# --- Local docs (contain dev credentials / machine-specific instructions) ---
+CREDENTIALS.md
+README.md
