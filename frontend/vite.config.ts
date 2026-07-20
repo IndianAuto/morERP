@@ -11,41 +11,24 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: "auto",
+      // Application assets may be cached, but authenticated financial API
+      // responses must never be written to a shared browser cache.
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
-        // Never precache authenticated API data; fetch fresh, fall back to cache.
-        runtimeCaching: [
-          {
-            urlPattern: ({ url }) => url.pathname.startsWith("/api/"),
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "api-cache",
-              networkTimeoutSeconds: 10,
-              expiration: { maxEntries: 100, maxAgeSeconds: 60 * 5 },
-            },
-          },
-        ],
       },
       manifest: {
-        name: "MoR ERP",
-        short_name: "MoR ERP",
-        description: "Multi-vertical ERP with a configurable approval matrix",
+        name: "MOR Finance",
+        short_name: "MOR",
+        description: "AI-assisted finance operations for modern teams.",
         theme_color: "#0f172a",
         background_color: "#ffffff",
         display: "standalone",
         start_url: "/",
-        icons: [
-          { src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" },
-          { src: "/pwa-512x512.png", sizes: "512x512", type: "image/png" },
-          {
-            src: "/pwa-512x512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
-          },
-        ],
+        icons: [{ src: "/brand-mark.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }],
       },
-      devOptions: { enabled: true },
+      // Never install a service worker during local development. A previously
+      // cached app shell made old titles, favicons, and screens survive edits.
+      devOptions: { enabled: false },
     }),
   ],
   resolve: {

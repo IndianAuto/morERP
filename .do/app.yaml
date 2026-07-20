@@ -1,0 +1,171 @@
+name: mor-erp-showcase
+region: nyc
+
+alerts:
+  - rule: DEPLOYMENT_FAILED
+  - rule: DOMAIN_FAILED
+
+ingress:
+  rules:
+    - component:
+        name: api
+      match:
+        path:
+          prefix: /api
+    - component:
+        name: api
+      match:
+        path:
+          prefix: /admin
+    - component:
+        name: api
+      match:
+        path:
+          prefix: /static
+    - component:
+        name: api
+      match:
+        path:
+          exact: /healthz
+    - component:
+        name: web
+      match:
+        path:
+          prefix: /
+
+services:
+  - name: api
+    github:
+      repo: IndianAuto/morERP
+      branch: main
+      deploy_on_push: true
+    source_dir: /
+    environment_slug: python
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    build_command: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    run_command: gunicorn --worker-tmp-dir /dev/shm --bind 0.0.0.0:$PORT --workers 2 --timeout 60 config.wsgi:application
+    health_check:
+      http_path: /healthz
+      initial_delay_seconds: 10
+      period_seconds: 15
+      timeout_seconds: 5
+      success_threshold: 1
+      failure_threshold: 3
+    envs:
+      - key: DEBUG
+        value: "false"
+        scope: RUN_TIME
+        type: GENERAL
+      - key: SECRET_KEY
+        value: REPLACE_IN_DIGITALOCEAN
+        scope: RUN_TIME
+        type: SECRET
+      - key: JWT_SIGNING_KEY
+        value: REPLACE_IN_DIGITALOCEAN
+        scope: RUN_TIME
+        type: SECRET
+      - key: DATABASE_URL
+        value: REPLACE_WITH_NEON_POOLED_DATABASE_URL
+        scope: RUN_TIME
+        type: SECRET
+      - key: SPACES_BUCKET_NAME
+        value: REPLACE_WITH_PRIVATE_SPACE_NAME
+        scope: RUN_TIME
+        type: GENERAL
+      - key: SPACES_REGION
+        value: nyc3
+        scope: RUN_TIME
+        type: GENERAL
+      - key: SPACES_ENDPOINT_URL
+        value: https://nyc3.digitaloceanspaces.com
+        scope: RUN_TIME
+        type: GENERAL
+      - key: SPACES_ACCESS_KEY_ID
+        value: REPLACE_IN_DIGITALOCEAN
+        scope: RUN_TIME
+        type: SECRET
+      - key: SPACES_SECRET_ACCESS_KEY
+        value: REPLACE_IN_DIGITALOCEAN
+        scope: RUN_TIME
+        type: SECRET
+      - key: DJANGO_ALLOWED_HOSTS
+        value: .ondigitalocean.app
+        scope: RUN_TIME
+        type: GENERAL
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://*.ondigitalocean.app
+        scope: RUN_TIME
+        type: GENERAL
+
+static_sites:
+  - name: web
+    github:
+      repo: IndianAuto/morERP
+      branch: main
+      deploy_on_push: true
+    source_dir: /frontend
+    environment_slug: node-js
+    build_command: npm ci && npm run build
+    output_dir: dist
+    index_document: index.html
+    catchall_document: index.html
+
+jobs:
+  - name: migrate
+    kind: PRE_DEPLOY
+    github:
+      repo: IndianAuto/morERP
+      branch: main
+      deploy_on_push: true
+    source_dir: /
+    environment_slug: python
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    build_command: pip install -r requirements.txt
+    run_command: python manage.py migrate --noinput
+    envs:
+      - key: DEBUG
+        value: "false"
+        scope: RUN_TIME
+        type: GENERAL
+      - key: SECRET_KEY
+        value: REPLACE_IN_DIGITALOCEAN
+        scope: RUN_TIME
+        type: SECRET
+      - key: JWT_SIGNING_KEY
+        value: REPLACE_IN_DIGITALOCEAN
+        scope: RUN_TIME
+        type: SECRET
+      - key: DATABASE_URL
+        value: REPLACE_WITH_NEON_POOLED_DATABASE_URL
+        scope: RUN_TIME
+        type: SECRET
+      - key: SPACES_BUCKET_NAME
+        value: REPLACE_WITH_PRIVATE_SPACE_NAME
+        scope: RUN_TIME
+        type: GENERAL
+      - key: SPACES_REGION
+        value: nyc3
+        scope: RUN_TIME
+        type: GENERAL
+      - key: SPACES_ENDPOINT_URL
+        value: https://nyc3.digitaloceanspaces.com
+        scope: RUN_TIME
+        type: GENERAL
+      - key: SPACES_ACCESS_KEY_ID
+        value: REPLACE_IN_DIGITALOCEAN
+        scope: RUN_TIME
+        type: SECRET
+      - key: SPACES_SECRET_ACCESS_KEY
+        value: REPLACE_IN_DIGITALOCEAN
+        scope: RUN_TIME
+        type: SECRET
+      - key: DJANGO_ALLOWED_HOSTS
+        value: .ondigitalocean.app
+        scope: RUN_TIME
+        type: GENERAL
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://*.ondigitalocean.app
+        scope: RUN_TIME
+        type: GENERAL

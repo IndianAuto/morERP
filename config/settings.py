@@ -10,6 +10,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -20,9 +21,19 @@ env = environ.Env(
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
-SECRET_KEY = env("SECRET_KEY", default="dev-insecure-change-me-in-production")
 DEBUG = env.bool("DEBUG", default=True)
-ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["*"])
+SECRET_KEY = env(
+    "SECRET_KEY",
+    default="dev-insecure-change-me-in-production" if DEBUG else environ.Env.NOTSET,
+)
+ALLOWED_HOSTS = env.list(
+    "DJANGO_ALLOWED_HOSTS",
+    default=["localhost", "127.0.0.1", ".ondigitalocean.app"],
+)
+CSRF_TRUSTED_ORIGINS = env.list(
+    "CSRF_TRUSTED_ORIGINS",
+    default=["https://*.ondigitalocean.app"] if not DEBUG else [],
+)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -46,6 +57,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -77,14 +89,19 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # PostgreSQL in every real environment (ERP_venu.md), configured via a single
-# DATABASE_URL (parsed by django-environ). Falls back to SQLite when unset, so
-# schema checks still run without a DB server.
+# DATABASE_URL. SQLite is deliberately limited to local development and tests.
+database_url = env("DATABASE_URL", default="")
+if not DEBUG and not database_url.startswith(("postgres://", "postgresql://")):
+    raise ImproperlyConfigured(
+        "A PostgreSQL DATABASE_URL is required when DEBUG=false."
+    )
 DATABASES = {
     "default": env.db(
-        "DATABASE_URL",
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+        default=database_url or f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
     )
 }
+DATABASES["default"]["CONN_MAX_AGE"] = env.int("DB_CONN_MAX_AGE", default=60)
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 
 AUTH_USER_MODEL = "core.User"
 
@@ -100,8 +117,68 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_ROOT = BASE_DIR / "media"
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+
+# App Platform containers have ephemeral filesystems. Production therefore
+# fails closed unless private, S3-compatible object storage is configured.
+# Development deliberately keeps using MEDIA_ROOT for a fast local workflow.
+if not DEBUG:
+    spaces_config = {
+        "bucket_name": env("SPACES_BUCKET_NAME", default=""),
+        "access_key": env("SPACES_ACCESS_KEY_ID", default=""),
+        "secret_key": env("SPACES_SECRET_ACCESS_KEY", default=""),
+        "region_name": env("SPACES_REGION", default="nyc3"),
+        "endpoint_url": env("SPACES_ENDPOINT_URL", default=""),
+    }
+    missing_spaces = [key for key, value in spaces_config.items() if not value]
+    if missing_spaces:
+        raise ImproperlyConfigured(
+            "Private document storage is required in production. Missing Spaces settings: "
+            + ", ".join(missing_spaces)
+        )
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            **spaces_config,
+            "default_acl": None,
+            "querystring_auth": True,
+            "querystring_expire": 300,
+            "file_overwrite": False,
+            "addressing_style": "virtual",
+            "object_parameters": {
+                "CacheControl": "private, no-store",
+            },
+        },
+    }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# App Platform terminates TLS at its load balancer and forwards the original
+# scheme/host. These settings make Django generate and validate HTTPS URLs
+# correctly without weakening local development.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = True
+
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = True
+    # Platform liveness probes reach the container over the internal network.
+    SECURE_REDIRECT_EXEMPT = [r"^healthz$"]
+    SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=3600)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = False
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
 
 # --- DRF -------------------------------------------------------------------
 REST_FRAMEWORK = {

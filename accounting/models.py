@@ -8,7 +8,11 @@ protocol, so no accounting model is imported by the engine.
 
 from __future__ import annotations
 
+import uuid
+from pathlib import Path
+
 from django.conf import settings
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -90,3 +94,48 @@ class Bill(FinancialDocument):
 
     def __str__(self) -> str:
         return self.document_number or f"Bill draft ({self.vendor_name})"
+
+
+ALLOWED_DOCUMENT_EXTENSIONS = (
+    "pdf", "png", "jpg", "jpeg", "webp", "heic", "heif", "tif", "tiff",
+)
+
+
+def attachment_upload_path(instance, filename: str) -> str:
+    extension = Path(filename).suffix.lower()
+    return f"financial-documents/{instance.vertical_id}/{uuid.uuid4().hex}{extension}"
+
+
+class DocumentAttachment(TenantModel):
+    """Private source file attached to exactly one tenant-scoped document."""
+
+    expense = models.ForeignKey(
+        Expense, on_delete=models.CASCADE, null=True, blank=True, related_name="attachments"
+    )
+    bill = models.ForeignKey(
+        Bill, on_delete=models.CASCADE, null=True, blank=True, related_name="attachments"
+    )
+    file = models.FileField(
+        upload_to=attachment_upload_path,
+        validators=[FileExtensionValidator(ALLOWED_DOCUMENT_EXTENSIONS)],
+    )
+    original_name = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=100, blank=True)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="document_attachments"
+    )
+
+    class Meta:
+        ordering = ("created_at",)
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(expense__isnull=False, bill__isnull=True)
+                    | models.Q(expense__isnull=True, bill__isnull=False)
+                ),
+                name="attachment_has_exactly_one_document",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.original_name

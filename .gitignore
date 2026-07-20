@@ -11,6 +11,7 @@ db.sqlite3
 # --- Django ---
 staticfiles/
 media/
+tmp/
 
 # --- Environment ---
 .env

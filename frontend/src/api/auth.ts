@@ -53,3 +53,8 @@ export async function confirmSetup(
   })
   return data
 }
+
+export async function switchVertical(vertical_id: number): Promise<TokenPair> {
+  const { data } = await api.post("/auth/switch-vertical/", { vertical_id })
+  return data
+}

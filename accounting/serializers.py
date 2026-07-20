@@ -9,6 +9,13 @@ from rest_framework import serializers
 
 from accounting.models import Bill, Expense
 
+
+class AttachmentSummarySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    original_name = serializers.CharField()
+    content_type = serializers.CharField()
+    created_at = serializers.DateTimeField()
+
 # Fields the client must never set directly.
 _WORKFLOW_READONLY = (
     "id",
@@ -26,6 +33,8 @@ _WORKFLOW_READONLY = (
 
 
 class ExpenseSerializer(serializers.ModelSerializer):
+    attachments = AttachmentSummarySerializer(many=True, read_only=True)
+
     class Meta:
         model = Expense
         fields = _WORKFLOW_READONLY + (
@@ -35,11 +44,14 @@ class ExpenseSerializer(serializers.ModelSerializer):
             "vendor",
             "expense_date",
             "amount",
+            "attachments",
         )
         read_only_fields = _WORKFLOW_READONLY
 
 
 class BillSerializer(serializers.ModelSerializer):
+    attachments = AttachmentSummarySerializer(many=True, read_only=True)
+
     class Meta:
         model = Bill
         fields = _WORKFLOW_READONLY + (
@@ -48,5 +60,6 @@ class BillSerializer(serializers.ModelSerializer):
             "bill_date",
             "due_date",
             "amount",
+            "attachments",
         )
         read_only_fields = _WORKFLOW_READONLY

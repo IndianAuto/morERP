@@ -29,7 +29,11 @@ from core.models import (
     set_current_vertical,
 )
 
-PASSWORD = "UATpass!123"
+PASSWORD = os.environ.get("UAT_PASSWORD")
+if not PASSWORD:
+    raise RuntimeError(
+        "Set UAT_PASSWORD to a temporary non-production password before running this seed."
+    )
 
 # --- verticals -------------------------------------------------------------
 con, _ = Vertical.objects.get_or_create(
@@ -49,6 +53,11 @@ PERM_DEFS = [
     ("expense.submit", "Submit Expense"),
     ("expense.approve", "Approve Expense"),
     ("expense.reject", "Reject Expense"),
+    ("bill.view", "View Bill"),
+    ("bill.create", "Create Bill"),
+    ("bill.submit", "Submit Bill"),
+    ("bill.approve", "Approve Bill"),
+    ("bill.reject", "Reject Bill"),
 ]
 perms = {}
 for code, name in PERM_DEFS:
@@ -59,11 +68,17 @@ for code, name in PERM_DEFS:
 # --- roles -----------------------------------------------------------------
 submitter, _ = Role.objects.get_or_create(vertical=con, name="Submitter")
 submitter.permissions.set(
-    [perms["expense.view"], perms["expense.create"], perms["expense.submit"]]
+    [
+        perms["expense.view"], perms["expense.create"], perms["expense.submit"],
+        perms["bill.view"], perms["bill.create"], perms["bill.submit"],
+    ]
 )
 approver, _ = Role.objects.get_or_create(vertical=con, name="Approver")
 approver.permissions.set(
-    [perms["expense.view"], perms["expense.approve"], perms["expense.reject"]]
+    [
+        perms["expense.view"], perms["expense.approve"], perms["expense.reject"],
+        perms["bill.view"], perms["bill.approve"], perms["bill.reject"],
+    ]
 )
 
 
@@ -97,6 +112,23 @@ rule, _ = ApprovalRule.objects.get_or_create(
 )
 ApprovalStep.objects.get_or_create(
     vertical=con, rule=rule, order=1, role=approver, defaults={"is_mandatory": True}
+)
+
+bill_rule, _ = ApprovalRule.objects.get_or_create(
+    vertical=con,
+    name="All bills",
+    document_type=DocumentType.BILL,
+    defaults={
+        "routing_type": ApprovalRule.RoutingType.SERIAL,
+        "min_amount": Decimal("0"),
+    },
+)
+ApprovalStep.objects.get_or_create(
+    vertical=con,
+    rule=bill_rule,
+    order=1,
+    role=approver,
+    defaults={"is_mandatory": True},
 )
 
 # --- tenant-isolation fixture: an expense in the OTHER vertical ------------

@@ -17,6 +17,41 @@ export type Session = {
   active_vertical_id: number | null
 }
 
+export type SessionProfile = {
+  email: string
+  name: string
+  roles: string[]
+  permissions: string[]
+  active_vertical_id: number | null
+  verticals: Array<{ id: number; name: string; code: string }>
+}
+
+export function getSessionProfile(): SessionProfile {
+  const fallback: SessionProfile = {
+    email: "",
+    name: "",
+    roles: [],
+    permissions: [],
+    active_vertical_id: getActiveVerticalId() ? Number(getActiveVerticalId()) : null,
+    verticals: [],
+  }
+  const token = getAccessToken()
+  if (!token) return fallback
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))
+    return {
+      email: payload.email ?? "",
+      name: payload.name ?? "",
+      roles: payload.roles ?? [],
+      permissions: payload.permissions ?? [],
+      active_vertical_id: payload.active_vertical_id ?? fallback.active_vertical_id,
+      verticals: payload.verticals ?? [],
+    }
+  } catch {
+    return fallback
+  }
+}
+
 export function setSession({ access, refresh, active_vertical_id }: Session) {
   setAccessToken(access)
   setRefreshToken(refresh)
