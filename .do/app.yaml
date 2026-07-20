@@ -30,7 +30,7 @@ ingress:
         preserve_path_prefix: true
       match:
         path:
-          exact: /healthz
+          prefix: /healthz
     - component:
         name: web
       match:
