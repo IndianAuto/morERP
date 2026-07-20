@@ -3,6 +3,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from authentication.views import (
     LoginView,
+    SwitchVerticalView,
     TwoFactorSetupConfirmView,
     TwoFactorSetupView,
     TwoFactorVerifyView,
@@ -17,4 +18,5 @@ urlpatterns = [
     path("2fa/verify/", TwoFactorVerifyView.as_view(), name="2fa-verify"),
     # Refresh the access token (carries the same IAM claims until re-login).
     path("token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
+    path("switch-vertical/", SwitchVerticalView.as_view(), name="switch-vertical"),
 ]

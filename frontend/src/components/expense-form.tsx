@@ -56,7 +56,7 @@ export function ExpenseForm({ onChanged }: { onChanged?: () => void }) {
   const onDrop = useCallback((accepted: File[], rejected: unknown[]) => {
     if (rejected.length) {
       toast.error("Some files were rejected", {
-        description: "Only images up to 10MB are accepted.",
+        description: "Use PDF or common receipt images up to 10 MB.",
       })
     }
     setReceipts((prev) => [
@@ -67,7 +67,7 @@ export function ExpenseForm({ onChanged }: { onChanged?: () => void }) {
 
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     onDrop,
-    accept: { "image/*": [".png", ".jpg", ".jpeg", ".webp", ".heic"] },
+    accept: { "application/pdf": [".pdf"], "image/*": [".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif", ".tif", ".tiff"] },
     maxSize: 10 * 1024 * 1024,
     noClick: true,
   })
@@ -98,7 +98,7 @@ export function ExpenseForm({ onChanged }: { onChanged?: () => void }) {
 
     setSubmitting(true)
     try {
-      const created = await createExpense(payload)
+      const created = await createExpense(payload, receipts.map((receipt) => receipt.file))
       if (thenSubmit) {
         const submitted = await submitExpense(created.id)
         toast.success("Expense submitted for approval", {
@@ -106,10 +106,7 @@ export function ExpenseForm({ onChanged }: { onChanged?: () => void }) {
         })
       } else {
         toast.success("Expense saved as draft", {
-          description:
-            receipts.length > 0
-              ? `${receipts.length} receipt(s) attached locally (upload wired next).`
-              : "Draft created.",
+          description: receipts.length > 0 ? `${receipts.length} receipt(s) securely attached.` : "Draft created.",
         })
       }
       onChanged?.()
@@ -121,7 +118,7 @@ export function ExpenseForm({ onChanged }: { onChanged?: () => void }) {
   }
 
   return (
-    <Card className="w-full max-w-2xl">
+    <Card className="w-full max-w-2xl border-0 shadow-none">
       <CardHeader>
         <CardTitle>New Expense</CardTitle>
         <CardDescription>
@@ -219,7 +216,7 @@ export function ExpenseForm({ onChanged }: { onChanged?: () => void }) {
                 <span className="font-medium">
                   {isDragActive ? "Drop the receipts here" : "Drag & drop receipts"}
                 </span>
-                <p className="text-muted-foreground">PNG, JPG or WEBP up to 10MB</p>
+                <p className="text-muted-foreground">PDF, PNG, JPG, WebP, HEIC or TIFF up to 10 MB</p>
               </div>
               <Button type="button" variant="outline" size="sm" onClick={open} className="mt-1">
                 <ImagePlus className="size-4" />
@@ -234,11 +231,7 @@ export function ExpenseForm({ onChanged }: { onChanged?: () => void }) {
                     key={receipt.preview}
                     className="group relative overflow-hidden rounded-lg border bg-muted"
                   >
-                    <img
-                      src={receipt.preview}
-                      alt={receipt.file.name}
-                      className="aspect-video w-full object-cover"
-                    />
+                    {receipt.file.type === "application/pdf" ? <div className="flex aspect-video items-center justify-center bg-rose-50 text-xs font-bold text-rose-600">PDF receipt</div> : <img src={receipt.preview} alt={receipt.file.name} className="aspect-video w-full object-cover" />}
                     <button
                       type="button"
                       onClick={() => removeReceipt(index)}

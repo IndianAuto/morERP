@@ -14,6 +14,8 @@ import datetime
 from decimal import Decimal
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from rest_framework.test import APIClient
 
 from accounting.models import Expense
@@ -109,3 +111,55 @@ def test_expense_lifecycle_and_permission_enforcement(setup):
     approved = bob.post(f"/api/expenses/{exp_id}/approve/", {}, format="json")
     assert approved.status_code == 200
     assert approved.json()["status"] == "approved"
+
+
+def test_receipt_is_stored_and_viewable_by_uploader_and_approver(setup, tmp_path):
+    alice = _client_for(setup["alice"], setup["con"])
+    bob = _client_for(setup["bob"], setup["con"])
+    receipt_bytes = b"%PDF-1.4\nMOR receipt\n%%EOF\n"
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        created = alice.post(
+            "/api/expenses/",
+            {
+                "title": "Power bill",
+                "amount": "125.00",
+                "expense_date": "2026-07-19",
+                "attachments": SimpleUploadedFile(
+                    "power-bill.pdf", receipt_bytes, content_type="application/pdf"
+                ),
+            },
+            format="multipart",
+        )
+        assert created.status_code == 201
+        attachment = created.json()["attachments"][0]
+        assert attachment["original_name"] == "power-bill.pdf"
+        assert attachment["content_type"] == "application/pdf"
+
+        url = f"/api/expenses/{created.json()['id']}/attachments/{attachment['id']}/"
+        for client in (alice, bob):
+            response = client.get(url)
+            assert response.status_code == 200
+            assert b"".join(response.streaming_content) == receipt_bytes
+            assert response["Content-Type"] == "application/pdf"
+
+
+def test_attachment_rejects_disguised_executable(setup, tmp_path):
+    alice = _client_for(setup["alice"], setup["con"])
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        response = alice.post(
+            "/api/expenses/",
+            {
+                "title": "Unsafe upload",
+                "amount": "1.00",
+                "expense_date": "2026-07-19",
+                "attachments": SimpleUploadedFile(
+                    "receipt.pdf", b"MZ-not-a-pdf", content_type="application/pdf"
+                ),
+            },
+            format="multipart",
+        )
+
+    assert response.status_code == 400
+    assert "contents" in str(response.json()["attachments"]).lower()

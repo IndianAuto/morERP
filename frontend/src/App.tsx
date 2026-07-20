@@ -1,61 +1,40 @@
-import { useState } from "react"
-import { LogOut } from "lucide-react"
+import { lazy, Suspense } from "react"
+import { Navigate, Route, Routes } from "react-router-dom"
 
-import { CommandPalette, CommandPaletteTrigger } from "@/components/command-palette"
-import { ExpenseForm } from "@/components/expense-form"
-import { ExpenseList } from "@/components/expense-list"
+import { AppShell } from "@/components/app-shell"
 import { LoginPage } from "@/components/login-page"
-import { Button } from "@/components/ui/button"
 import { useAuth } from "@/context/auth-context"
-
-function Dashboard() {
-  const { signOut } = useAuth()
-  const [paletteOpen, setPaletteOpen] = useState(false)
-  const [refreshKey, setRefreshKey] = useState(0)
-
-  return (
-    <div className="min-h-svh bg-muted/20">
-      <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4">
-          <div className="flex items-center gap-2 font-semibold">
-            <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              M
-            </span>
-            MoR ERP
-          </div>
-          <div className="flex items-center gap-2">
-            <CommandPaletteTrigger onClick={() => setPaletteOpen(true)} />
-            <Button variant="ghost" size="icon" onClick={signOut} aria-label="Sign out">
-              <LogOut className="size-4" />
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-5xl px-4 py-10">
-        <div className="mb-8 space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Expenses</h1>
-          <p className="text-muted-foreground">
-            Press{" "}
-            <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs">⌘K</kbd>{" "}
-            anywhere to open the command palette.
-          </p>
-        </div>
-
-        <div className="grid gap-8 lg:grid-cols-2">
-          <ExpenseForm onChanged={() => setRefreshKey((k) => k + 1)} />
-          <ExpenseList refreshKey={refreshKey} />
-        </div>
-      </main>
-
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
-    </div>
-  )
-}
+const AdministrationPage = lazy(() => import("@/pages/administration-page").then((module) => ({ default: module.AdministrationPage })))
+const AiInboxPage = lazy(() => import("@/pages/ai-inbox-page").then((module) => ({ default: module.AiInboxPage })))
+const AskBusinessPage = lazy(() => import("@/pages/ask-business-page").then((module) => ({ default: module.AskBusinessPage })))
+const ApprovalsPage = lazy(() => import("@/pages/approvals-page").then((module) => ({ default: module.ApprovalsPage })))
+const BillsPage = lazy(() => import("@/pages/bills-page").then((module) => ({ default: module.BillsPage })))
+const ExpensesPage = lazy(() => import("@/pages/expenses-page").then((module) => ({ default: module.ExpensesPage })))
+const OverviewPage = lazy(() => import("@/pages/overview-page").then((module) => ({ default: module.OverviewPage })))
+const ReportsPage = lazy(() => import("@/pages/reports-page").then((module) => ({ default: module.ReportsPage })))
 
 function App() {
   const { isAuthenticated } = useAuth()
-  return isAuthenticated ? <Dashboard /> : <LoginPage />
+  if (!isAuthenticated) return <LoginPage />
+  return (
+    <Suspense fallback={<PageLoading />}><Routes>
+      <Route element={<AppShell />}>
+        <Route index element={<AiInboxPage />} />
+        <Route path="overview" element={<OverviewPage />} />
+        <Route path="ask" element={<AskBusinessPage />} />
+        <Route path="expenses" element={<ExpensesPage />} />
+        <Route path="bills" element={<BillsPage />} />
+        <Route path="approvals" element={<ApprovalsPage />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route path="administration" element={<AdministrationPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes></Suspense>
+  )
 }
 
 export default App
+
+function PageLoading() {
+  return <div className="flex min-h-svh items-center justify-center bg-[#f5f7fb]"><div className="size-7 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" /></div>
+}

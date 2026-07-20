@@ -71,8 +71,22 @@ def build_claims(user, active_vertical_id: int | None) -> dict:
     )
 
     return {
+        "email": user.email,
+        "name": user.get_full_name(),
         "roles": roles,
         "vertical_ids": vertical_ids,
+        "verticals": [
+            {
+                "id": vertical_id,
+                "name": next(
+                    a.vertical.name for a in assignments if a.vertical_id == vertical_id
+                ),
+                "code": next(
+                    a.vertical.code for a in assignments if a.vertical_id == vertical_id
+                ),
+            }
+            for vertical_id in vertical_ids
+        ],
         "active_vertical_id": active_vertical_id,
         "permissions": permissions,
     }

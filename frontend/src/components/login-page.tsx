@@ -1,185 +1,36 @@
 import { useState } from "react"
 import type { AxiosError } from "axios"
-import { KeyRound, Loader2, ShieldCheck } from "lucide-react"
+import { ArrowRight, BadgeCheck, BarChart3, KeyRound, Loader2, ShieldCheck, Sparkles } from "lucide-react"
 import { toast } from "sonner"
 
 import { beginSetup, confirmSetup, login, verifyOtp, type SetupInfo } from "@/api/auth"
+import { BrandLockup } from "@/components/brand-mark"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useAuth } from "@/context/auth-context"
 
 type Step = "credentials" | "otp" | "setup"
+function errorMessage(e: unknown, fallback: string) { const ax=e as AxiosError<{detail?:string}>; return ax?.response?.data?.detail??fallback }
 
-function errorMessage(e: unknown, fallback: string) {
-  const ax = e as AxiosError<{ detail?: string }>
-  return ax?.response?.data?.detail ?? fallback
+export function LoginPage(){
+  const {signIn}=useAuth();const[step,setStep]=useState<Step>("credentials");const[email,setEmail]=useState("");const[password,setPassword]=useState("");const[otp,setOtp]=useState("");const[tempToken,setTempToken]=useState("");const[setupInfo,setSetupInfo]=useState<SetupInfo|null>(null);const[loading,setLoading]=useState(false)
+  async function handleCredentials(e:React.FormEvent){e.preventDefault();setLoading(true);try{const data=await login(email,password);if(data.access&&data.refresh){signIn({access:data.access,refresh:data.refresh,active_vertical_id:data.active_vertical_id??null});return}setTempToken(data.temp_token!);if(data.requires_2fa_setup){setSetupInfo(await beginSetup(data.temp_token!));setStep("setup")}else setStep("otp")}catch(e){toast.error("Sign in failed",{description:errorMessage(e,"Check your credentials.")})}finally{setLoading(false)}}
+  async function handleVerify(e:React.FormEvent){e.preventDefault();setLoading(true);try{const data=step==="setup"?await confirmSetup(tempToken,otp):await verifyOtp(tempToken,otp);signIn({access:data.access,refresh:data.refresh,active_vertical_id:data.active_vertical_id??null})}catch(e){toast.error("Verification failed",{description:errorMessage(e,"Invalid or expired code.")})}finally{setLoading(false)}}
+  return <div className="grid min-h-svh bg-white lg:grid-cols-[1.05fr_0.95fr]">
+    <section className="relative hidden overflow-hidden bg-[#111827] p-12 text-white lg:flex lg:flex-col">
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(99,102,241,.28),transparent_30%),radial-gradient(circle_at_80%_70%,rgba(139,92,246,.18),transparent_32%)]"/><div className="absolute -right-40 top-24 size-96 rounded-full border border-white/5"/><div className="absolute -right-20 top-44 size-64 rounded-full border border-white/5"/>
+      <BrandLockup className="relative" />
+      <div className="relative my-auto max-w-xl"><div className="mb-7 inline-flex items-center gap-2 rounded-full border border-indigo-300/10 bg-indigo-400/10 px-3 py-1.5 text-xs font-medium text-indigo-200"><Sparkles className="size-3.5"/>Built for multi-vertical finance teams</div><h1 className="text-5xl font-semibold leading-[1.08] tracking-[-0.05em]">Financial operations,<br/><span className="bg-gradient-to-r from-indigo-300 to-violet-300 bg-clip-text text-transparent">finally in focus.</span></h1><p className="mt-6 max-w-lg text-base leading-7 text-slate-400">Capture spend, route approvals and understand every decision across the business—without spreadsheet chaos.</p>
+        <div className="mt-10 grid max-w-lg grid-cols-3 gap-3"><Feature icon={<ShieldCheck/>} value="Secure" label="Tenant isolated"/><Feature icon={<BarChart3/>} value="Clear" label="Live finance pulse"/><Feature icon={<BadgeCheck/>} value="Audited" label="Every decision"/></div>
+      </div><p className="relative text-xs text-slate-600">Protected by two-factor authentication and role-based access.</p>
+    </section>
+    <section className="noise-surface flex items-center justify-center p-6 sm:p-10"><div className="w-full max-w-[420px]">
+      <BrandLockup className="mb-10 lg:hidden" />
+      <div className="mb-8"><div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">{step==="credentials"?<KeyRound/>:<ShieldCheck/>}</div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600">Secure workspace</p><h2 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-slate-950">{step==="credentials"?"Welcome back":step==="otp"?"Verify it’s you":"Protect your account"}</h2><p className="mt-2 text-sm leading-6 text-slate-500">{step==="credentials"?"Sign in to manage financial operations across your business.":step==="otp"?"Enter the current code from your authenticator app.":"Add MOR Finance to your authenticator, then confirm the first code."}</p></div>
+      {step==="credentials"?<form onSubmit={handleCredentials} className="space-y-5"><div className="space-y-2"><Label htmlFor="email">Work email</Label><Input id="email" type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} className="h-12 rounded-xl border-slate-200 bg-white shadow-sm" placeholder="you@company.com" required/></div><div className="space-y-2"><div className="flex justify-between"><Label htmlFor="password">Password</Label><span className="text-xs text-slate-400">Protected login</span></div><Input id="password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} className="h-12 rounded-xl border-slate-200 bg-white shadow-sm" required/></div><Button type="submit" disabled={loading} className="h-12 w-full rounded-xl bg-indigo-600 text-sm shadow-lg shadow-indigo-200 hover:bg-indigo-700">{loading?<Loader2 className="animate-spin"/>:<>Continue securely<ArrowRight/></>}</Button></form>:<form onSubmit={handleVerify} className="space-y-5">{step==="setup"&&setupInfo&&<div className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4"><p className="text-xs font-semibold text-indigo-900">Manual setup key</p><code className="mt-2 block break-all font-mono text-xs text-indigo-700">{setupInfo.secret}</code></div>}<div className="space-y-2"><Label htmlFor="otp">Authentication code</Label><Input id="otp" inputMode="numeric" autoComplete="one-time-code" placeholder="000 000" value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,""))} className="h-14 rounded-xl border-slate-200 bg-white text-center font-mono text-xl tracking-[0.45em] shadow-sm" maxLength={8} autoFocus required/></div><Button type="submit" disabled={loading} className="h-12 w-full rounded-xl bg-indigo-600 shadow-lg shadow-indigo-200">{loading?<Loader2 className="animate-spin"/>:step==="setup"?"Confirm & enter workspace":"Verify & continue"}</Button><Button type="button" variant="ghost" className="w-full" onClick={()=>{setStep("credentials");setOtp("")}}>Back to sign in</Button></form>}
+      <p className="mt-8 text-center text-[11px] leading-5 text-slate-400">By continuing, you acknowledge that access is monitored and financial actions are recorded.</p>
+    </div></section>
+  </div>
 }
-
-export function LoginPage() {
-  const { signIn } = useAuth()
-  const [step, setStep] = useState<Step>("credentials")
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
-  const [otp, setOtp] = useState("")
-  const [tempToken, setTempToken] = useState("")
-  const [setupInfo, setSetupInfo] = useState<SetupInfo | null>(null)
-  const [loading, setLoading] = useState(false)
-
-  async function handleCredentials(e: React.FormEvent) {
-    e.preventDefault()
-    setLoading(true)
-    try {
-      const data = await login(email, password)
-      if (data.access && data.refresh) {
-        signIn({
-          access: data.access,
-          refresh: data.refresh,
-          active_vertical_id: data.active_vertical_id ?? null,
-        })
-        return
-      }
-      setTempToken(data.temp_token!)
-      if (data.requires_2fa_setup) {
-        setSetupInfo(await beginSetup(data.temp_token!))
-        setStep("setup")
-      } else {
-        setStep("otp")
-      }
-    } catch (e) {
-      toast.error("Sign in failed", { description: errorMessage(e, "Check your credentials.") })
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  async function handleVerify(e: React.FormEvent) {
-    e.preventDefault()
-    setLoading(true)
-    try {
-      const data =
-        step === "setup"
-          ? await confirmSetup(tempToken, otp)
-          : await verifyOtp(tempToken, otp)
-      signIn({
-        access: data.access,
-        refresh: data.refresh,
-        active_vertical_id: data.active_vertical_id ?? null,
-      })
-    } catch (e) {
-      toast.error("Verification failed", {
-        description: errorMessage(e, "Invalid or expired code."),
-      })
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  return (
-    <div className="flex min-h-svh items-center justify-center bg-muted/30 p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="space-y-3">
-          <div className="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            {step === "credentials" ? (
-              <KeyRound className="size-5" />
-            ) : (
-              <ShieldCheck className="size-5" />
-            )}
-          </div>
-          <div>
-            <CardTitle className="text-xl">
-              {step === "credentials" && "Sign in to MoR ERP"}
-              {step === "otp" && "Two-factor authentication"}
-              {step === "setup" && "Set up two-factor auth"}
-            </CardTitle>
-            <CardDescription>
-              {step === "credentials" && "Enter your email and password to continue."}
-              {step === "otp" && "Enter the 6-digit code from your authenticator app."}
-              {step === "setup" &&
-                "Add this account to your authenticator app, then confirm with a code."}
-            </CardDescription>
-          </div>
-        </CardHeader>
-
-        <CardContent>
-          {step === "credentials" ? (
-            <form onSubmit={handleCredentials} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading && <Loader2 className="size-4 animate-spin" />}
-                Continue
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerify} className="space-y-4">
-              {step === "setup" && setupInfo && (
-                <div className="space-y-1 rounded-lg border bg-muted/40 p-3 text-sm">
-                  <p className="text-muted-foreground">Manual entry key:</p>
-                  <code className="break-all font-mono text-xs">{setupInfo.secret}</code>
-                </div>
-              )}
-              <div className="space-y-2">
-                <Label htmlFor="otp">Authentication code</Label>
-                <Input
-                  id="otp"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  placeholder="123456"
-                  className="text-center text-lg tracking-[0.5em]"
-                  maxLength={8}
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                  required
-                  autoFocus
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading && <Loader2 className="size-4 animate-spin" />}
-                {step === "setup" ? "Confirm & sign in" : "Verify"}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                className="w-full"
-                onClick={() => {
-                  setStep("credentials")
-                  setOtp("")
-                }}
-              >
-                Back
-              </Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
+function Feature({icon,value,label}:{icon:React.ReactNode;value:string;label:string}){return <div className="rounded-2xl border border-white/5 bg-white/[0.035] p-4"><div className="text-indigo-300 [&_svg]:size-4">{icon}</div><p className="mt-4 text-sm font-semibold">{value}</p><p className="mt-1 text-[10px] text-slate-500">{label}</p></div>}

@@ -15,7 +15,7 @@ from django.utils import timezone
 from django_otp import devices_for_user, match_token
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework import status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -220,3 +220,26 @@ class TwoFactorSetupConfirmView(APIView):
         )
         tokens = build_final_tokens(user, active_vertical_id)
         return Response(tokens, status=status.HTTP_201_CREATED)
+
+
+class SwitchVerticalView(APIView):
+    """Mint a fresh session for another vertical assigned to the user."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            vertical_id = int(request.data.get("vertical_id"))
+        except (TypeError, ValueError):
+            return Response(
+                {"detail": "A valid vertical_id is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if vertical_id not in get_user_vertical_ids(request.user):
+            return Response(
+                {"detail": "You do not have access to that vertical."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        return Response(build_final_tokens(request.user, vertical_id))

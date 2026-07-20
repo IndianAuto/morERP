@@ -93,6 +93,54 @@ def test_verify_valid_totp_returns_jwt_with_custom_claims(
     assert claims["vertical_ids"] == [vertical.id]
     assert claims["active_vertical_id"] == vertical.id
     assert claims["permissions"] == ["expense.approve"]
+    assert claims["email"] == user.email
+    assert claims["verticals"] == [
+        {"id": vertical.id, "name": vertical.name, "code": vertical.code}
+    ]
+
+
+def test_authenticated_user_can_switch_to_an_assigned_vertical(
+    api_client, user_with_role, vertical, other_vertical, approve_perm
+):
+    from authentication.tokens import build_final_tokens
+    from core.models import Role, UserVerticalRole
+
+    user, _ = user_with_role
+    other_role = Role.objects.create(vertical=other_vertical, name="Approver")
+    other_role.permissions.add(approve_perm)
+    UserVerticalRole.objects.create(
+        vertical=other_vertical, user=user, role=other_role
+    )
+    token = build_final_tokens(user, vertical.id)["access"]
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+
+    response = api_client.post(
+        reverse("authentication:switch-vertical"),
+        {"vertical_id": other_vertical.id},
+        format="json",
+    )
+
+    assert response.status_code == 200
+    claims = decode(response.json()["access"])
+    assert claims["active_vertical_id"] == other_vertical.id
+
+
+def test_switch_vertical_rejects_unassigned_vertical(
+    api_client, user_with_role, vertical, other_vertical
+):
+    from authentication.tokens import build_final_tokens
+
+    user, _ = user_with_role
+    token = build_final_tokens(user, vertical.id)["access"]
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+
+    response = api_client.post(
+        reverse("authentication:switch-vertical"),
+        {"vertical_id": other_vertical.id},
+        format="json",
+    )
+
+    assert response.status_code == 403
 
 
 def test_verify_bad_totp_is_401(api_client, user_with_role, vertical):
