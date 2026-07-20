@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react"
-import { ArrowRight, Clock3, FileCheck2, IndianRupee, ReceiptText, ShieldCheck, Sparkles, WalletCards } from "lucide-react"
+import { Activity, ArrowRight, Clock3, FileCheck2, IndianRupee, ReceiptText, ShieldCheck, Sparkles, WalletCards } from "lucide-react"
 import { Link } from "react-router-dom"
 
 import { listBills, type Bill } from "@/api/bills"
 import { listExpenses, type Expense } from "@/api/expenses"
+import { ApprovalRouteSimulator } from "@/components/approval-route-simulator"
 import { MetricCard } from "@/components/metric-card"
 import { PageHeader } from "@/components/page-header"
 import { StatusPill } from "@/components/status-pill"
 import { Button } from "@/components/ui/button"
+import { getSessionProfile } from "@/lib/auth"
 import { formatDate, formatMoney } from "@/lib/format"
 
 type FeedItem = { id: string; type: "Expense" | "Bill"; title: string; number: string; amount: string; status: Expense["status"]; date: string }
@@ -16,6 +18,8 @@ export function OverviewPage() {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [bills, setBills] = useState<Bill[]>([])
   const [loading, setLoading] = useState(true)
+  const profile = getSessionProfile()
+  const activeVertical = profile.verticals.find((vertical) => vertical.id === profile.active_vertical_id)
 
   useEffect(() => {
     Promise.allSettled([listExpenses(), listBills()]).then(([expenseResult, billResult]) => {
@@ -29,11 +33,16 @@ export function OverviewPage() {
     const billTotal = bills.reduce((sum, row) => sum + Number(row.amount), 0)
     const pending = expenses.filter((row) => row.status === "pending").length + bills.filter((row) => row.status === "pending").length
     const approved = expenses.filter((row) => row.status === "approved").length + bills.filter((row) => row.status === "approved").length
+    const rejected = expenses.filter((row) => row.status === "rejected").length + bills.filter((row) => row.status === "rejected").length
+    const pendingValue = [...expenses, ...bills].filter((row) => row.status === "pending").reduce((sum, row) => sum + Number(row.amount), 0)
+    const overdueValue = bills.filter((row) => row.status === "pending" && row.due_date && new Date(row.due_date) < new Date()).reduce((sum, row) => sum + Number(row.amount), 0)
+    const decided = approved + rejected
+    const approvalRate = decided ? Math.round(approved / decided * 100) : 0
     const feed: FeedItem[] = [
       ...expenses.map((row) => ({ id: `e-${row.id}`, type: "Expense" as const, title: row.title, number: row.document_number, amount: row.amount, status: row.status, date: row.created_at })),
       ...bills.map((row) => ({ id: `b-${row.id}`, type: "Bill" as const, title: row.vendor_name, number: row.document_number, amount: row.amount, status: row.status, date: row.created_at })),
     ].sort((a, b) => +new Date(b.date) - +new Date(a.date)).slice(0, 6)
-    return { expenseTotal, billTotal, pending, approved, feed }
+    return { expenseTotal, billTotal, pending, approved, rejected, pendingValue, overdueValue, approvalRate, feed }
   }, [expenses, bills])
 
   const categories = useMemo(() => {
@@ -55,6 +64,11 @@ export function OverviewPage() {
         <MetricCard label="Open bills" value={loading ? "—" : formatMoney(data.billTotal)} note={`${bills.length} vendor bill${bills.length === 1 ? "" : "s"}`} icon={WalletCards} tone="slate" />
       </div>
 
+      <div className="grid gap-5 xl:grid-cols-[1.05fr_0.95fr]">
+        <OperationsPulse loading={loading} pending={data.pending} pendingValue={data.pendingValue} approved={data.approved} rejected={data.rejected} approvalRate={data.approvalRate} overdueValue={data.overdueValue} />
+        <ApprovalRouteSimulator verticalCode={activeVertical?.code} />
+      </div>
+
       <div className="grid gap-5 xl:grid-cols-[1.45fr_0.9fr]">
         <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6"><div><h2 className="font-semibold tracking-tight text-slate-900">Recent activity</h2><p className="mt-0.5 text-xs text-slate-400">Latest financial documents in this workspace</p></div><Button asChild variant="ghost" size="sm" className="text-indigo-600"><Link to="/expenses">View all<ArrowRight /></Link></Button></div>
@@ -73,3 +87,14 @@ export function OverviewPage() {
 
 function RowsSkeleton() { return <div className="divide-y divide-slate-100">{[1,2,3,4].map((row) => <div key={row} className="flex items-center gap-4 px-6 py-4"><div className="size-10 animate-pulse rounded-xl bg-slate-100" /><div className="flex-1"><div className="h-3 w-40 animate-pulse rounded bg-slate-100" /><div className="mt-2 h-2.5 w-24 animate-pulse rounded bg-slate-100" /></div><div className="h-7 w-20 animate-pulse rounded-full bg-slate-100" /></div>)}</div> }
 function EmptyDashboard() { return <div className="flex min-h-72 flex-col items-center justify-center px-6 text-center"><div className="flex size-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><ReceiptText /></div><h3 className="mt-4 font-semibold">Your workspace is ready</h3><p className="mt-1 max-w-sm text-sm text-slate-500">Create the first expense or bill to bring this dashboard to life.</p></div> }
+
+function OperationsPulse({ loading, pending, pendingValue, approved, rejected, approvalRate, overdueValue }: { loading: boolean; pending: number; pendingValue: number; approved: number; rejected: number; approvalRate: number; overdueValue: number }) {
+  const total = Math.max(pending + approved + rejected, 1)
+  return <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6"><div className="flex items-start justify-between"><div><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-600"><Activity className="size-3.5" />Decision health</div><h2 className="mt-2 text-lg font-semibold tracking-tight">Approval pipeline</h2></div><div className="text-right"><p className="text-3xl font-semibold tracking-tight text-slate-950">{loading ? "—" : `${approvalRate}%`}</p><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">approval rate</p></div></div>
+    <div className="mt-6 flex h-3 overflow-hidden rounded-full bg-slate-100"><span className="bg-amber-400" style={{ width: `${pending / total * 100}%` }} /><span className="bg-emerald-500" style={{ width: `${approved / total * 100}%` }} /><span className="bg-rose-400" style={{ width: `${rejected / total * 100}%` }} /></div>
+    <div className="mt-3 grid grid-cols-3 gap-3 text-xs"><PulseLegend color="bg-amber-400" label="Pending" value={pending} /><PulseLegend color="bg-emerald-500" label="Approved" value={approved} /><PulseLegend color="bg-rose-400" label="Rejected" value={rejected} /></div>
+    <div className="mt-6 grid grid-cols-2 gap-3"><div className="rounded-xl bg-amber-50 p-3"><p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Value in review</p><p className="mt-1 text-lg font-semibold text-amber-950">{formatMoney(pendingValue)}</p></div><div className="rounded-xl bg-rose-50 p-3"><p className="text-[10px] font-bold uppercase tracking-wider text-rose-700">Overdue exposure</p><p className="mt-1 text-lg font-semibold text-rose-950">{formatMoney(overdueValue)}</p></div></div>
+  </section>
+}
+
+function PulseLegend({ color, label, value }: { color: string; label: string; value: number }) { return <div className="flex items-center gap-2"><span className={`size-2 rounded-full ${color}`} /><span className="text-slate-500">{label}</span><b className="ml-auto text-slate-800">{value}</b></div> }

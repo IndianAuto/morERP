@@ -5,7 +5,7 @@ from django_otp.oath import TOTP
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework.test import APIClient
 
-from core.models import Permission, Role, User, UserVerticalRole, Vertical
+from core.models import Business, Permission, Role, User, UserVerticalRole, Vertical
 
 
 @pytest.fixture(autouse=True)
@@ -24,13 +24,18 @@ def api_client():
 
 
 @pytest.fixture
-def vertical(db):
-    return Vertical.objects.create(name="Construction", slug="construction", code="CON")
+def business(db):
+    return Business.objects.create(name="MOR Group", slug="mor-group", code="MOR")
 
 
 @pytest.fixture
-def other_vertical(db):
-    return Vertical.objects.create(name="Realty", slug="realty", code="RTY")
+def vertical(business):
+    return Vertical.objects.create(business=business, name="Construction", slug="construction", code="CON")
+
+
+@pytest.fixture
+def other_vertical(business):
+    return Vertical.objects.create(business=business, name="Realty", slug="realty", code="RTY")
 
 
 @pytest.fixture

@@ -95,7 +95,16 @@ def test_verify_valid_totp_returns_jwt_with_custom_claims(
     assert claims["permissions"] == ["expense.approve"]
     assert claims["email"] == user.email
     assert claims["verticals"] == [
-        {"id": vertical.id, "name": vertical.name, "code": vertical.code}
+        {
+            "id": vertical.id,
+            "name": vertical.name,
+            "code": vertical.code,
+            "business": {
+                "id": vertical.business.id,
+                "name": vertical.business.name,
+                "code": vertical.business.code,
+            },
+        }
     ]
 
 

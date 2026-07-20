@@ -49,7 +49,7 @@ def _active_role_assignments(user):
             is_active=True,
             vertical__is_active=True,
         )
-        .select_related("role", "vertical")
+        .select_related("role", "vertical", "vertical__business")
         .prefetch_related("role__permissions")
     )
 
@@ -84,6 +84,17 @@ def build_claims(user, active_vertical_id: int | None) -> dict:
                 "code": next(
                     a.vertical.code for a in assignments if a.vertical_id == vertical_id
                 ),
+                "business": {
+                    "id": next(
+                        a.vertical.business_id for a in assignments if a.vertical_id == vertical_id
+                    ),
+                    "name": next(
+                        a.vertical.business.name for a in assignments if a.vertical_id == vertical_id
+                    ),
+                    "code": next(
+                        a.vertical.business.code for a in assignments if a.vertical_id == vertical_id
+                    ),
+                },
             }
             for vertical_id in vertical_ids
         ],

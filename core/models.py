@@ -154,8 +154,35 @@ class TenantModel(TimeStampedModel):
 
 
 # ---------------------------------------------------------------------------
-# Vertical (the tenant)
+# Business and Vertical hierarchy
 # ---------------------------------------------------------------------------
+class Business(TimeStampedModel):
+    """A parent operating business that owns one or more verticals."""
+
+    name = models.CharField(max_length=150, unique=True)
+    slug = models.SlugField(max_length=150, unique=True)
+    code = models.CharField(
+        max_length=12,
+        unique=True,
+        validators=[
+            RegexValidator(
+                regex=r"^[A-Z0-9]+$",
+                message=_("Code must be uppercase letters/digits only."),
+            )
+        ],
+        help_text=_("Short group code, e.g. 'MOR'."),
+    )
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        ordering = ("name",)
+        verbose_name = _("Business")
+        verbose_name_plural = _("Businesses")
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Vertical(TimeStampedModel):
     """
     A business vertical of the parent firm — the tenant boundary itself.
@@ -164,15 +191,18 @@ class Vertical(TimeStampedModel):
     therefore is not scoped by another vertical.
     """
 
-    name = models.CharField(max_length=150, unique=True)
+    business = models.ForeignKey(
+        Business,
+        on_delete=models.PROTECT,
+        related_name="verticals",
+    )
+    name = models.CharField(max_length=150)
     slug = models.SlugField(
         max_length=150,
-        unique=True,
         help_text=_("URL-safe identifier, e.g. 'construction'."),
     )
     code = models.CharField(
         max_length=12,
-        unique=True,
         validators=[
             RegexValidator(
                 regex=r"^[A-Z0-9]+$",
@@ -184,9 +214,14 @@ class Vertical(TimeStampedModel):
     is_active = models.BooleanField(default=True, db_index=True)
 
     class Meta:
-        ordering = ("name",)
+        ordering = ("business__name", "name")
         verbose_name = _("Vertical")
         verbose_name_plural = _("Verticals")
+        constraints = [
+            models.UniqueConstraint(fields=("business", "name"), name="uniq_vertical_name_per_business"),
+            models.UniqueConstraint(fields=("business", "slug"), name="uniq_vertical_slug_per_business"),
+            models.UniqueConstraint(fields=("business", "code"), name="uniq_vertical_code_per_business"),
+        ]
 
     def __str__(self) -> str:
         return self.name

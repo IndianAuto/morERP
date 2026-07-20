@@ -76,21 +76,22 @@ DigitalOcean detects `.do/app.yaml`; review the components and deploy.
 Expected recurring platform cost is the single 512 MiB API service. The static
 site is free. Pre-deploy jobs are billed only while they run.
 
-## 5. Create the showcase users
+## 5. Create the showcase users and data
 
 After the first successful deployment, use the App Platform console for the API
 component:
 
+Configure `DEMO_DATA_ENABLED=true` and a secret `DEMO_USER_PASSWORD` only on a
+dedicated showcase/UAT deployment, then run:
+
 ```bash
-python manage.py createsuperuser
+python manage.py seed_demo
 ```
 
-Use administration at `/admin/`. Do not publish shared demo credentials in the
-repository. Seeded showcase accounts should be created with a dedicated,
-idempotent management command once the final MVP data model is approved.
-
-The local `scripts/uat_seed.py` script refuses to run unless `UAT_PASSWORD` is
-provided explicitly. Never run that development seed against production.
+Use the group administration at `/admin/`. Do not publish the shared demo
+password. Leave `DEMO_DATA_ENABLED` unset on
+every production environment containing real data. See `DEMO_SHOWCASE.md` for
+the identities, walkthrough, and automated live UAT command.
 
 ## Custom domain
 
