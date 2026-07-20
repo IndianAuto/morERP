@@ -60,9 +60,9 @@ export function AppShell() {
         </div>
 
         <div className="mt-5 rounded-2xl border border-white/5 bg-white/[0.035] p-2.5">
-          <p className="px-2 pb-2 text-[9px] font-bold uppercase tracking-[0.18em] text-slate-600">Active workspace</p>
+          <p className="px-2 pb-2 text-[9px] font-bold uppercase tracking-[0.18em] text-slate-600">Active workspace{activeVertical?.business?.name ? ` · ${activeVertical.business.name}` : ""}</p>
           {profile.verticals.length > 1 ? (
-            <div className="relative"><select value={profile.active_vertical_id ?? ""} onChange={(e) => changeVertical(Number(e.target.value))} className="h-10 w-full appearance-none rounded-xl border border-white/5 bg-white/5 px-3 pr-8 text-sm font-medium text-slate-200 outline-none"><option value="">Select vertical</option>{profile.verticals.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-3 size-4 text-slate-500" /></div>
+            <div className="relative"><select value={profile.active_vertical_id ?? ""} onChange={(e) => changeVertical(Number(e.target.value))} className="h-10 w-full appearance-none rounded-xl border border-white/5 bg-white/5 px-3 pr-8 text-sm font-medium text-slate-200 outline-none"><option value="">Select vertical</option>{profile.verticals.map((v) => <option key={v.id} value={v.id}>{v.business ? `${v.business.code} / ` : ""}{v.name}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-3 size-4 text-slate-500" /></div>
           ) : (
             <div className="flex items-center gap-2 px-2 py-1"><span className="flex size-8 items-center justify-center rounded-lg bg-emerald-400/10 text-xs font-bold text-emerald-300">{activeVertical?.code ?? "CON"}</span><div><p className="text-sm font-medium text-slate-200">{activeVertical?.name ?? "Construction"}</p><p className="text-[10px] text-emerald-400">Active</p></div></div>
           )}

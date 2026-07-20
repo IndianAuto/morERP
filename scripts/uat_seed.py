@@ -21,6 +21,7 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 from accounting.models import Expense
 from approvals.models import ApprovalRule, ApprovalStep, DocumentType
 from core.models import (
+    Business,
     Permission,
     Role,
     User,
@@ -36,11 +37,18 @@ if not PASSWORD:
     )
 
 # --- verticals -------------------------------------------------------------
+business, _ = Business.objects.get_or_create(
+    code="MOR", defaults={"name": "MOR Group", "slug": "mor-group"}
+)
 con, _ = Vertical.objects.get_or_create(
-    slug="construction", defaults={"name": "Construction", "code": "CON"}
+    business=business,
+    slug="construction",
+    defaults={"name": "Construction", "code": "CON"},
 )
 rty, _ = Vertical.objects.get_or_create(
-    slug="realty", defaults={"name": "Realty", "code": "RTY"}
+    business=business,
+    slug="realty",
+    defaults={"name": "Realty", "code": "RTY"},
 )
 
 # Bind the tenant context so VerticalManager scopes reads/creates to CON.

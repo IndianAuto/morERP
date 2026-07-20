@@ -23,7 +23,7 @@ export type SessionProfile = {
   roles: string[]
   permissions: string[]
   active_vertical_id: number | null
-  verticals: Array<{ id: number; name: string; code: string }>
+  verticals: Array<{ id: number; name: string; code: string; business?: { id: number; name: string; code: string } }>
 }
 
 export function getSessionProfile(): SessionProfile {

@@ -41,8 +41,11 @@ def _client_for(user, vertical):
 
 @pytest.fixture
 def setup(db):
-    con = Vertical.objects.create(name="Construction", slug="con", code="CON")
-    rty = Vertical.objects.create(name="Realty", slug="rty", code="RTY")
+    from core.models import Business
+
+    business = Business.objects.create(name="MOR Group", slug="mor-group", code="MOR")
+    con = Vertical.objects.create(business=business, name="Construction", slug="con", code="CON")
+    rty = Vertical.objects.create(business=business, name="Realty", slug="rty", code="RTY")
 
     submitter = Role.objects.create(vertical=con, name="Submitter")
     submitter.permissions.set(

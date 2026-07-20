@@ -1,0 +1,38 @@
+{% extends "admin/index.html" %}
+{% load i18n %}
+
+{% block content %}
+  {% if vertical_summaries %}
+    <div class="module" style="margin-bottom: 24px; overflow-x: auto;">
+      <table style="width: 100%;">
+        <caption><a href="{% url 'mor_admin:core_vertical_changelist' %}">Vertical operations overview</a></caption>
+        <thead><tr><th>Business</th><th>Vertical</th><th>Users</th><th>Draft</th><th>Pending</th><th>Overdue</th><th>Approved</th><th>Rejected</th></tr></thead>
+        <tbody>
+          {% for row in vertical_summaries %}
+            <tr>
+              <td><a href="{% url 'mor_admin:core_business_change' row.vertical.business.pk %}">{{ row.vertical.business.name }}</a></td>
+              <th><a href="{% url 'mor_admin:core_vertical_change' row.vertical.pk %}">{{ row.vertical.name }} ({{ row.vertical.code }})</a></th>
+              <td>{{ row.users }}</td><td>{{ row.draft }}</td><td>{{ row.pending }}</td><td>{{ row.overdue }}</td><td>{{ row.approved }}</td><td>{{ row.rejected }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+
+  {% if recent_audit %}
+    <div class="module" style="margin-bottom: 24px; overflow-x: auto;">
+      <table style="width: 100%;">
+        <caption><a href="{% url 'mor_admin:approvals_approvalworkflowaudit_changelist' %}">Recent approval decisions</a></caption>
+        <thead><tr><th>When</th><th>Vertical</th><th>Document</th><th>Action</th><th>Actor</th></tr></thead>
+        <tbody>
+          {% for entry in recent_audit %}
+            <tr><td>{{ entry.created_at }}</td><td>{{ entry.vertical.code }}</td><td>{{ entry.document_number|default:entry.object_id }}</td><td>{{ entry.get_action_display }}</td><td>{{ entry.actor.email }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+
+  {{ block.super }}
+{% endblock %}

@@ -18,10 +18,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # always take precedence over .env values.
 env = environ.Env(
     DEBUG=(bool, False),
+    DEMO_DATA_ENABLED=(bool, False),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
 DEBUG = env.bool("DEBUG", default=True)
+DEMO_DATA_ENABLED = env.bool("DEMO_DATA_ENABLED", default=DEBUG)
 SECRET_KEY = env(
     "SECRET_KEY",
     default="dev-insecure-change-me-in-production" if DEBUG else environ.Env.NOTSET,
@@ -75,7 +77,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
