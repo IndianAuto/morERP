@@ -6,11 +6,14 @@ import datetime
 import os
 from dataclasses import dataclass
 from decimal import Decimal
+from io import BytesIO
 
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
+from pypdf import PdfReader, PdfWriter
+from pypdf.errors import PdfReadError
 
 from accounting.models import Bill, DocumentAttachment, Expense
 from approvals.models import (
@@ -278,19 +281,38 @@ class Command(BaseCommand):
 
     def _attachment(self, document, uploader):
         parent_field = "expense" if isinstance(document, Expense) else "bill"
-        if DocumentAttachment.global_objects.filter(
+        attachment = DocumentAttachment.global_objects.filter(
             vertical=document.vertical, **{parent_field: document}
-        ).exists():
-            return
-        content = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"
-        DocumentAttachment.global_objects.create(
-            vertical=document.vertical,
-            uploaded_by=uploader,
-            original_name=f"{document.vertical.code.lower()}-demo-source.pdf",
-            content_type="application/pdf",
-            file=ContentFile(content, name="demo-source.pdf"),
-            **{parent_field: document},
-        )
+        ).first()
+        if attachment is not None:
+            try:
+                with attachment.file.open("rb") as source:
+                    PdfReader(source).pages[0]
+                return
+            except (PdfReadError, IndexError):
+                # Earlier demo seeds wrote placeholder bytes that looked like
+                # a PDF by extension but could not be opened by a PDF reader.
+                attachment.file.delete(save=False)
+
+        stream = BytesIO()
+        writer = PdfWriter()
+        writer.add_blank_page(width=612, height=792)
+        writer.add_metadata({"/Title": f"{document.vertical.code} demo source document"})
+        writer.write(stream)
+        content = ContentFile(stream.getvalue(), name="demo-source.pdf")
+        if attachment is None:
+            DocumentAttachment.global_objects.create(
+                vertical=document.vertical,
+                uploaded_by=uploader,
+                original_name=f"{document.vertical.code.lower()}-demo-source.pdf",
+                content_type="application/pdf",
+                file=content,
+                **{parent_field: document},
+            )
+        else:
+            attachment.file.save("demo-source.pdf", content, save=False)
+            attachment.content_type = "application/pdf"
+            attachment.save(update_fields=["file", "content_type", "updated_at"])
 
     def _advance(self, document, scenario, approvers):
         engine = ApprovalEngine(vertical=document.vertical)
@@ -305,6 +327,9 @@ class Command(BaseCommand):
             engine.start_workflow(document, document.created_by)
 
         document.refresh_from_db()
+        if document.status == WorkflowStatus.PENDING:
+            self._sync_pending_rule(engine, document)
+            document.refresh_from_db()
         if scenario.state == "rejected" and document.status == WorkflowStatus.PENDING:
             actor = self._eligible_actor(engine, document, approvers)
             engine.reject(document, actor, comment="Rejected in the MOR showcase: outside policy or duplicate documentation.")
@@ -337,3 +362,21 @@ class Command(BaseCommand):
             if engine.can_user_act(actor, document):
                 return actor
         raise CommandError(f"No seeded approver can act on {document}.")
+
+    @staticmethod
+    def _sync_pending_rule(engine, document):
+        """Move a reused demo document onto the current seeded route.
+
+        Demo databases can outlive approval-rule edits. A pending document may
+        therefore still reference an obsolete role that no seeded persona
+        holds. Rebinding only pending demo records keeps reruns deterministic
+        while preserving their immutable historical audit entries.
+        """
+        expected_rule = engine.find_matching_rule(document.document_type, document.amount)
+        if expected_rule is None or document.approval_rule_id == expected_rule.pk:
+            return
+        document.approval_rule = expected_rule
+        document.save(update_fields=["approval_rule", "updated_at"])
+        pending = engine.pending_steps(document)
+        document.current_step_order = pending[0].order if pending else None
+        document.save(update_fields=["current_step_order", "updated_at"])

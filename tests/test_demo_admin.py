@@ -1,11 +1,15 @@
+from decimal import Decimal
+
 import pytest
 from django.core.management import call_command
 from django.test import Client, RequestFactory, override_settings
+from django.utils import timezone
+from pypdf import PdfReader
 
-from accounting.models import Bill, Expense
-from approvals.models import ApprovalRule, ApprovalWorkflowAudit
+from accounting.models import Bill, DocumentAttachment, Expense
+from approvals.models import ApprovalRule, ApprovalStep, ApprovalWorkflowAudit, DocumentType, WorkflowStatus
 from core.admin_site import mor_admin_site
-from core.models import Business, User, Vertical, clear_current_vertical
+from core.models import Business, Role, User, Vertical, clear_current_vertical
 
 
 @pytest.fixture
@@ -32,6 +36,11 @@ def test_seed_demo_is_idempotent_and_builds_real_workflows(tmp_path, demo_passwo
             ApprovalRule.global_objects.filter(name__startswith="Demo ").count(),
             ApprovalWorkflowAudit.global_objects.count(),
         )
+        attachments = DocumentAttachment.global_objects.all()
+        assert attachments.count() == 4
+        for attachment in attachments:
+            with attachment.file.open("rb") as source:
+                assert len(PdfReader(source).pages) == 1
 
     assert first_counts == second_counts
     assert first_counts[:3] == (8, 8, 12)
@@ -43,6 +52,45 @@ def test_seed_demo_is_idempotent_and_builds_real_workflows(tmp_path, demo_passwo
     assert Expense.global_objects.filter(status="pending").exists()
     assert Expense.global_objects.filter(status="approved").exists()
     assert Expense.global_objects.filter(status="rejected").exists()
+
+
+@pytest.mark.django_db
+def test_seed_demo_repairs_a_pending_document_on_an_obsolete_route(tmp_path, demo_password):
+    business = Business.objects.create(name="MOR Group", slug="mor-group", code="MOR")
+    vertical = Vertical.objects.create(
+        business=business, name="Construction", slug="construction", code="CON"
+    )
+    creator = User.objects.create_user(email="legacy@example.com", password="temporary")
+    obsolete_role = Role.global_objects.create(vertical=vertical, name="Legacy Approver")
+    obsolete_rule = ApprovalRule.global_objects.create(
+        vertical=vertical,
+        name="Legacy expense route",
+        document_type=DocumentType.EXPENSE,
+        min_amount=Decimal("0"),
+        priority=1,
+    )
+    ApprovalStep.global_objects.create(
+        vertical=vertical, rule=obsolete_rule, order=1, role=obsolete_role
+    )
+    stale = Expense.global_objects.create(
+        vertical=vertical,
+        created_by=creator,
+        title="Duplicate fuel claim",
+        amount=Decimal("12500.00"),
+        expense_date=timezone.localdate(),
+        status=WorkflowStatus.PENDING,
+        approval_rule=obsolete_rule,
+        current_step_order=1,
+        document_number="CON-EXP-2026-00006",
+        submitted_at=timezone.now(),
+    )
+
+    with override_settings(DEMO_DATA_ENABLED=True, MEDIA_ROOT=tmp_path):
+        call_command("seed_demo", verbosity=0)
+
+    stale.refresh_from_db()
+    assert stale.status == WorkflowStatus.REJECTED
+    assert stale.approval_rule.name == "Demo Low value expense"
 
 
 @pytest.mark.django_db

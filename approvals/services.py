@@ -109,6 +109,7 @@ class ApprovalEngine:
             .filter(
                 document_type=document.document_type,
                 object_id=document.id,
+                rule_id=document.approval_rule_id,
                 action=ApprovalWorkflowAudit.Action.APPROVE,
             )
             .values_list("step_order", flat=True)

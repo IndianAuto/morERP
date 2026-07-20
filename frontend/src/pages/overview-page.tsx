@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { Activity, ArrowRight, Clock3, FileCheck2, IndianRupee, ReceiptText, ShieldCheck, Sparkles, WalletCards } from "lucide-react"
+import { Activity, ArrowRight, Clock3, FileCheck2, IndianRupee, ReceiptText, ShieldAlert, ShieldCheck, Sparkles, WalletCards } from "lucide-react"
 import { Link } from "react-router-dom"
 
 import { listBills, type Bill } from "@/api/bills"
@@ -10,9 +10,11 @@ import { PageHeader } from "@/components/page-header"
 import { StatusPill } from "@/components/status-pill"
 import { Button } from "@/components/ui/button"
 import { getSessionProfile } from "@/lib/auth"
+import { policyEdge, type PolicyEdge } from "@/lib/approval-routing"
 import { formatDate, formatMoney } from "@/lib/format"
 
 type FeedItem = { id: string; type: "Expense" | "Bill"; title: string; number: string; amount: string; status: Expense["status"]; date: string }
+type EdgeItem = FeedItem & { edge: PolicyEdge }
 
 export function OverviewPage() {
   const [expenses, setExpenses] = useState<Expense[]>([])
@@ -53,6 +55,17 @@ export function OverviewPage() {
     return rows.map(([name, value]) => ({ name, value, width: `${Math.max(12, (value / max) * 100)}%` }))
   }, [expenses])
 
+  const policyEdges = useMemo(() => {
+    const documents: FeedItem[] = [
+      ...expenses.map((row) => ({ id: `e-${row.id}`, type: "Expense" as const, title: row.title, number: row.document_number, amount: row.amount, status: row.status, date: row.created_at })),
+      ...bills.map((row) => ({ id: `b-${row.id}`, type: "Bill" as const, title: row.vendor_name, number: row.document_number, amount: row.amount, status: row.status, date: row.created_at })),
+    ]
+    return documents.flatMap((item) => {
+      const edge = policyEdge(Number(item.amount), activeVertical?.code)
+      return edge ? [{ ...item, edge }] : []
+    }).sort((a, b) => b.edge.proximity - a.edge.proximity).slice(0, 4) as EdgeItem[]
+  }, [expenses, bills, activeVertical?.code])
+
   return (
     <div className="space-y-8">
       <PageHeader eyebrow="Monday · Finance pulse" title="Good morning, Finance" description="One calm view of spend, bills and decisions across your active business vertical." action={<Button asChild className="h-11 rounded-xl bg-indigo-600 px-5 shadow-lg shadow-indigo-200 hover:bg-indigo-700"><Link to="/expenses"><ReceiptText />New expense</Link></Button>} />
@@ -68,6 +81,8 @@ export function OverviewPage() {
         <OperationsPulse loading={loading} pending={data.pending} pendingValue={data.pendingValue} approved={data.approved} rejected={data.rejected} approvalRate={data.approvalRate} overdueValue={data.overdueValue} />
         <ApprovalRouteSimulator verticalCode={activeVertical?.code} />
       </div>
+
+      <PolicyEdgeWatch loading={loading} items={policyEdges} verticalName={activeVertical?.name} />
 
       <div className="grid gap-5 xl:grid-cols-[1.45fr_0.9fr]">
         <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
@@ -98,3 +113,12 @@ function OperationsPulse({ loading, pending, pendingValue, approved, rejected, a
 }
 
 function PulseLegend({ color, label, value }: { color: string; label: string; value: number }) { return <div className="flex items-center gap-2"><span className={`size-2 rounded-full ${color}`} /><span className="text-slate-500">{label}</span><b className="ml-auto text-slate-800">{value}</b></div> }
+
+function PolicyEdgeWatch({ loading, items, verticalName }: { loading: boolean; items: EdgeItem[]; verticalName?: string }) {
+  return <section className="overflow-hidden rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50 via-white to-orange-50 shadow-sm">
+    <div className="grid gap-5 p-5 sm:p-6 lg:grid-cols-[0.8fr_1.8fr] lg:items-center">
+      <div><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-700"><ShieldAlert className="size-4" />Policy edge watch</div><h2 className="mt-2 text-xl font-semibold tracking-tight text-slate-950">Spend near an escalation line</h2><p className="mt-2 max-w-md text-sm leading-6 text-slate-500">Highlights documents within 5% below an approval threshold, where split spend or threshold gaming deserves a second look.</p>{verticalName && <p className="mt-3 text-[10px] font-bold uppercase tracking-wider text-amber-700">Watching {verticalName} policies</p>}</div>
+      {loading ? <div className="h-28 animate-pulse rounded-2xl bg-white/70" /> : items.length ? <div className="grid gap-3 sm:grid-cols-2">{items.map((item) => <Link key={item.id} to={item.status === "pending" ? "/approvals" : item.type === "Bill" ? "/bills" : "/expenses"} className="group rounded-2xl border border-amber-100 bg-white/90 p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{item.title}</p><p className="mt-1 truncate text-[11px] text-slate-400">{item.number || `${item.type} draft`}</p></div><span className="shrink-0 rounded-full bg-amber-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-amber-800">{Math.round(item.edge.proximity * 100)}% of limit</span></div><div className="mt-4 flex items-end justify-between gap-3"><div><p className="text-lg font-semibold text-slate-950">{formatMoney(item.amount)}</p><p className="mt-0.5 text-[10px] text-amber-700">{formatMoney(item.edge.gap)} below {formatMoney(item.edge.threshold)}</p></div><ArrowRight className="size-4 text-amber-500 transition group-hover:translate-x-0.5" /></div></Link>)}</div> : <div className="flex min-h-28 items-center justify-center rounded-2xl border border-dashed border-emerald-200 bg-white/70 px-5 text-center"><div><ShieldCheck className="mx-auto size-6 text-emerald-500" /><p className="mt-2 text-sm font-semibold text-slate-700">No documents are hugging a policy limit</p><p className="mt-1 text-xs text-slate-400">This updates automatically with the active vertical.</p></div></div>}
+    </div>
+  </section>
+}

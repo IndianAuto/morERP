@@ -60,7 +60,10 @@ All users share `DEMO_USER_PASSWORD` in the dedicated demo environment.
 6. Return to the admin audit list and show the submit plus two approval entries.
 7. As Finance, switch from Construction to Realty and show that the Construction
    transaction is absent from the active workspace.
-8. Return to group admin and show both verticals together.
+8. On the dashboard, open **Policy Edge Watch**. Compare Construction's
+   `Eastern Structural Steel` purchase at INR 4.75 lakh against its INR 5 lakh
+   escalation line, then switch to Realty to show its separate policy signal.
+9. Return to group admin and show both verticals together.
 
 The operating application always works within one active vertical. The Django
 admin deliberately provides logged, group-wide visibility only to superusers.
