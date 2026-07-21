@@ -1,5 +1,6 @@
 import type { Bill } from "@/api/bills"
 import type { Expense } from "@/api/expenses"
+import { policyEdge } from "@/lib/approval-routing"
 import { formatMoney } from "@/lib/format"
 
 export type FinanceDocument = {
@@ -50,7 +51,7 @@ export function combineDocuments(expenses: Expense[], bills: Bill[]): FinanceDoc
   ].sort((a, b) => +new Date(b.date) - +new Date(a.date))
 }
 
-export function assessRisk(document: FinanceDocument, all: FinanceDocument[]): RiskSignal {
+export function assessRisk(document: FinanceDocument, all: FinanceDocument[], verticalCode?: string | null): RiskSignal {
   const reasons: string[] = []
   let score = 8
 
@@ -68,6 +69,11 @@ export function assessRisk(document: FinanceDocument, all: FinanceDocument[]): R
   if (!document.subtitle || document.subtitle === "Vendor bill" || document.subtitle === "Employee expense") {
     score += 12
     reasons.push("Supporting context is limited")
+  }
+  const edge = policyEdge(document.amount, verticalCode)
+  if (edge) {
+    score += 24
+    reasons.unshift(`${formatMoney(edge.gap)} below the ${formatMoney(edge.threshold)} escalation threshold`)
   }
 
   score = Math.min(score, 98)

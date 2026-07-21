@@ -23,7 +23,7 @@ export function LoginPage(){
       <BrandLockup className="relative" />
       <div className="relative my-auto max-w-xl"><div className="mb-7 inline-flex items-center gap-2 rounded-full border border-indigo-300/10 bg-indigo-400/10 px-3 py-1.5 text-xs font-medium text-indigo-200"><Sparkles className="size-3.5"/>Built for multi-vertical finance teams</div><h1 className="text-5xl font-semibold leading-[1.08] tracking-[-0.05em]">Financial operations,<br/><span className="bg-gradient-to-r from-indigo-300 to-violet-300 bg-clip-text text-transparent">finally in focus.</span></h1><p className="mt-6 max-w-lg text-base leading-7 text-slate-400">Capture spend, route approvals and understand every decision across the business—without spreadsheet chaos.</p>
         <div className="mt-10 grid max-w-lg grid-cols-3 gap-3"><Feature icon={<ShieldCheck/>} value="Secure" label="Tenant isolated"/><Feature icon={<BarChart3/>} value="Clear" label="Live finance pulse"/><Feature icon={<BadgeCheck/>} value="Audited" label="Every decision"/></div>
-      </div><p className="relative text-xs text-slate-600">Protected by two-factor authentication and role-based access.</p>
+      </div><p className="relative text-xs text-slate-600">Protected by tenant isolation, role-based access, and a complete decision audit.</p>
     </section>
     <section className="noise-surface flex items-center justify-center p-6 sm:p-10"><div className="w-full max-w-[420px]">
       <BrandLockup className="mb-10 lg:hidden" />

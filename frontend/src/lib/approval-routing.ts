@@ -12,6 +12,12 @@ export type ApprovalPolicy = {
   max: number
 }
 
+export type PolicyEdge = {
+  threshold: number
+  gap: number
+  proximity: number
+}
+
 const policies: Record<string, ApprovalPolicy> = {
   CON: { code: "CON", label: "Construction", manager: "Project Manager", lowLimit: 25_000, standardLimit: 500_000, max: 1_000_000 },
   RTY: { code: "RTY", label: "Realty", manager: "Property Manager", lowLimit: 50_000, standardLimit: 250_000, max: 600_000 },
@@ -31,3 +37,14 @@ export function approvalRoute(amount: number, code?: string | null): ApprovalSta
   return stages
 }
 
+export function policyEdge(amount: number, code?: string | null, window = 0.05): PolicyEdge | null {
+  const policy = approvalPolicy(code)
+  const thresholds = [policy.lowLimit, policy.standardLimit]
+  const threshold = thresholds.find((value) => amount < value && amount >= value * (1 - window))
+  if (!threshold) return null
+  return {
+    threshold,
+    gap: threshold - amount,
+    proximity: amount / threshold,
+  }
+}
